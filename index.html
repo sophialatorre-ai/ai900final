@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azure Voz para Texto</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+
+  <style>
+    /* ============================================================
+       VARIÁVEIS E BASE (Fundo Branco com Elementos Rosa)
+    ============================================================ */
+    :root {
+      --cor-fundo: #ffffff; /* Fundo totalmente branco */
+      --card-fundo: #fff1f2; /* Rosa bem clarinho para o card se destacar */
+      --texto-principal: #2d0619; /* Rosa escuro quase preto para máxima leitura */
+      --texto-secundario: #be185d; /* Rosa escuro médio */
+      --rosa-choque: #ff007f; 
+      --rosa-vibrante: #ff4da6; 
+      --rosa-claro: #fbcfe8; 
+      --brilho-rosa: rgba(255, 0, 127, 0.15);
+      --input-fundo: #ffffff; /* Campos de entrada brancos */
+      --borda: rgba(255, 77, 166, 0.3); 
+      --borda-foco: rgba(255, 0, 127, 0.6);
+      --brilho-sucesso: #ff007f; 
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background-color: var(--cor-fundo);
+      color: var(--texto-principal);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* ============================================================
+       CARD PRINCIPAL CENTRALIZADO
+    ============================================================ */
+    .speech-card {
+      background: var(--card-fundo);
+      border-radius: 24px;
+      box-shadow: 0 15px 35px rgba(219, 39, 119, 0.1);
+      padding: 2.5rem 2.75rem;
+      width: 100%;
+      max-width: 680px;
+      border: 1px solid var(--borda);
+    }
+
+    /* ============================================================
+       CABEÇALHO
+    ============================================================ */
+    .card-header-custom {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .card-title {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--texto-principal) 30%, var(--rosa-choque) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .card-subtitle {
+      font-size: .875rem;
+      color: var(--texto-secundario);
+      font-weight: 500;
+    }
+
+    /* ============================================================
+       INDICADOR DE STATUS
+    ============================================================ */
+    .status-wrapper {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      background: rgba(255, 0, 127, 0.05);
+      border: 1px solid rgba(255, 0, 127, 0.2);
+      border-radius: 50px;
+      padding: .5rem 1.1rem;
+      width: fit-content;
+      margin: 0 auto 1.75rem;
+      transition: all .3s ease;
+    }
+
+    .status-wrapper.escutando {
+      background: rgba(255, 0, 127, 0.1);
+      border-color: var(--rosa-choque);
+      box-shadow: 0 0 15px rgba(255, 0, 127, 0.15);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #db2777; 
+      flex-shrink: 0;
+      transition: all .3s;
+    }
+
+    .status-dot.escutando {
+      background: var(--brilho-sucesso);
+      box-shadow: 0 0 12px var(--brilho-sucesso);
+      animation: pulso-ponto 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulso-ponto {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 127, 0.4); }
+      50%       { box-shadow: 0 0 0 8px rgba(255, 0, 127, 0); }
+    }
+
+    .status-text {
+      font-family: 'Space Mono', monospace;
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--texto-secundario);
+      letter-spacing: .5px;
+    }
+
+    .status-text.escutando { color: var(--rosa-choque); }
+
+    /* ============================================================
+       CONFIGURAÇÃO (Chave e Região)
+    ============================================================ */
+    .config-section {
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px solid var(--borda);
+      border-radius: 16px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .config-section label {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--texto-secundario);
+      margin-bottom: .45rem;
+      display: block;
+    }
+
+    .config-section input {
+      width: 100%;
+      padding: 10px 14px;
+      background-color: var(--input-fundo);
+      border: 1px solid rgba(255, 77, 166, 0.4);
+      border-radius: 10px;
+      color: var(--texto-principal);
+      font-size: .85rem;
+      transition: all 0.2s ease;
+    }
+
+    .config-section input:focus {
+      outline: none;
+      border-color: var(--borda-foco);
+      box-shadow: 0 0 0 3px var(--brilho-rosa);
+    }
+
+    /* ============================================================
+       ÁREA DE TEXTO
+    ============================================================ */
+    .textarea-wrapper {
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+
+    .textarea-label {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--texto-secundario);
+      margin-bottom: .45rem;
+    }
+
+    #textoReconhecido {
+      font-size: .95rem;
+      line-height: 1.65;
+      color: var(--texto-principal);
+      border: 1px solid rgba(255, 77, 166, 0.4);
+      border-radius: 14px;
+      padding: 1.15rem;
+      resize: vertical;
+      width: 100%;
+      min-height: 180px;
+      background: var(--input-fundo);
+      transition: all .25s ease;
+    }
+
+    #textoReconhecido:focus {
+      outline: none;
+      border-color: var(--rosa-vibrante);
+    }
+
+    #textoReconhecido.escutando-ativo {
+      border-color: rgba(255, 0, 127, 0.5);
+      box-shadow: 0 0 15px rgba(255, 0, 127, 0.05);
+    }
+
+    .char-count {
+      position: absolute;
+      bottom: .65rem;
+      right: .95rem;
+      font-size: .72rem;
+      color: var(--texto-secundario);
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       BOTÕES
+    ============================================================ */
+    .btn-speech {
+      font-size: .85rem;
+      font-weight: 600;
+      padding: .7rem 1.6rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: all .2s ease;
+    }
+
+    .btn-speech:active:not(:disabled) { transform: scale(.98); }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--rosa-vibrante), var(--rosa-choque));
+      color: white;
+      box-shadow: 0 4px 15px rgba(255, 0, 127, 0.2);
+    }
+
+    .btn-start:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(255, 0, 127, 0.35);
+    }
+
+    .btn-stop {
+      background: #fbeaf2;
+      color: #be185d;
+      border: 1px solid rgba(255, 0, 127, 0.2);
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: #f472b6;
+      color: #ffffff;
+    }
+
+    .btn-speech:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .btn-clear {
+      font-size: .8rem;
+      color: var(--texto-secundario);
+      background: none;
+      border: 1px solid rgba(255, 77, 166, 0.4);
+      cursor: pointer;
+      padding: .6rem 1.1rem;
+      border-radius: 10px;
+      transition: all .2s;
+      font-weight: 500;
+    }
+
+    .btn-clear:hover { 
+      background: rgba(255, 77, 166, 0.1); 
+      color: var(--texto-principal); 
+    }
+
+    /* ============================================================
+       ALERTA DE ERRO
+    ============================================================ */
+    #alertaErro {
+      display: none;
+      border-radius: 12px;
+      font-size: .85rem;
+      padding: .8rem 1.1rem;
+      margin-bottom: 1.25rem;
+      background-color: #ffe4e6;
+      border: 1px solid #f43f5e;
+      color: #b91c1c;
+    }
+
+    @media (max-width: 480px) {
+      .speech-card { padding: 1.75rem 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="speech-card">
+
+    <div class="card-header-custom">
+      <div class="card-title">🎤 Azure Voz para Texto</div>
+      <div class="card-subtitle">Reconhecimento de voz contínuo · Português (pt-BR)</div>
+    </div>
+
+    <div id="alertaErro" role="alert"></div>
+
+    <div class="config-section">
+      <div class="row g-3">
+        <div class="col-12 col-sm-7">
+          <label for="inputKey">🔑 Chave de assinatura</label>
+          <input
+            type="password"
+            id="inputKey"
+            placeholder="Cole sua chave do Azure aqui"
+            autocomplete="off"
+          />
+        </div>
+        <div class="col-12 col-sm-5">
+          <label for="inputRegion">🌍 Região</label>
+          <input
+            type="text"
+            id="inputRegion"
+            placeholder="ex: eastus, brazilsouth"
+            value=""
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="status-wrapper" id="statusWrapper">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusTexto">Parado</span>
+    </div>
+
+    <div class="textarea-wrapper">
+      <div class="textarea-label">📝 Texto reconhecido</div>
+      <textarea
+        id="textoReconhecido"
+        readonly
+        placeholder="O texto reconhecido aparecerá aqui…"
+      ></textarea>
+      <span class="char-count" id="charCount">0 caracteres</span>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="d-flex gap-2">
+        <button class="btn-speech btn-start" id="btnIniciar" onclick="iniciarReconhecimento()">
+          ▶ Iniciar
+        </button>
+        <button class="btn-speech btn-stop" id="btnParar" onclick="pararReconhecimento()" disabled>
+          ■ Parar
+        </button>
+      </div>
+      <button class="btn-clear" onclick="limparTexto()" title="Limpar texto">
+        🗑 Limpar
+      </button>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const SUBSCRIPTION_KEY_PADRAO = "";   
+    const SERVICE_REGION_PADRAO   = "";   
+
+    let reconhecedor  = null;   
+    let textoFinal    = "";     
+    let textoParcial  = "";     
+    let estaEscutando = false;
+
+    const textarea      = document.getElementById("textoReconhecido");
+    const statusDot     = document.getElementById("statusDot");
+    const statusTexto   = document.getElementById("statusTexto");
+    const statusWrapper = document.getElementById("statusWrapper");
+    const btnIniciar    = document.getElementById("btnIniciar");
+    const btnParar      = document.getElementById("btnParar");
+    const charCount     = document.getElementById("charCount");
+    const alertaErro    = document.getElementById("alertaErro");
+
+    function atualizarContador(texto) {
+      charCount.textContent = texto.length + " caracteres";
+    }
+
+    function renderizarTexto() {
+      const exibir = textoFinal + (textoParcial ? "\n[…] " + textoParcial : "");
+      textarea.value = exibir;
+      atualizarContador(exibir);
+      textarea.scrollTop = textarea.scrollHeight; 
+    }
+
+    function ativarStatusEscutando() {
+      statusDot.className = "status-dot escutando";
+      statusTexto.className = "status-text escutando";
+      statusWrapper.className = "status-wrapper escutando";
+      statusTexto.textContent = "Escutando...";
+      textarea.classList.add("escutando-ativo");
+    }
+
+    function restaurarStatusParado() {
+      statusDot.className = "status-dot";
+      statusTexto.className = "status-text";
+      statusWrapper.className = "status-wrapper";
+      statusTexto.textContent = "Parado";
+      textarea.classList.remove("escutando-ativo");
+    }
+
+    function mostrarErro(msg) {
+      alertaErro.textContent = msg;
+      alertaErro.style.display = "block";
+    }
+
+    function ocultarErro() {
+      alertaErro.style.display = "none";
+      alertaErro.textContent   = "";
+    }
+
+    function limparTexto() {
+      textoFinal   = "";
+      textoParcial = "";
+      renderizarTexto();
+    }
+
+    function iniciarReconhecimento() {
+      ocultarErro();
+
+      const chave  = document.getElementById("inputKey").value.trim() || SUBSCRIPTION_KEY_PADRAO;
+      const regiao = document.getElementById("inputRegion").value.trim() || SERVICE_REGION_PADRAO;
+
+      if (!chave || !regiao) {
+        mostrarErro("⚠️ Preencha a Chave de Assinatura e a Região antes de iniciar.");
+        return;
+      }
+
+      limparTexto();
+
+      const speechConfig = SpeechSDK.SpeechConfig.fromSubscription(chave, regiao);
+      speechConfig.speechRecognitionLanguage = "pt-BR";
+      const audioConfig = SpeechSDK.AudioConfig.fromDefaultMicrophoneInput();
+      reconhecedor = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig);
+
+      reconhecedor.recognizing = (sender, evento) => {
+        textoParcial = evento.result.text;   
+        renderizarTexto();                   
+      };
+
+      reconhecedor.recognized = (sender, evento) => {
+        if (
+          evento.result.reason === SpeechSDK.ResultReason.RecognizedSpeech &&
+          evento.result.text.trim() !== ""
+        ) {
+          textoFinal  += (textoFinal ? " " : "") + evento.result.text.trim();
+          textoParcial = "";     
+          renderizarTexto();
+        }
+      };
+
+      reconhecedor.canceled = (sender, evento) => {
+        const motivo = evento.reason === SpeechSDK.CancellationReason.Error
+          ? `Erro: ${evento.errorDetails}`
+          : "Reconhecimento cancelado.";
+        mostrarErro("❌ " + motivo);
+        pararReconhecimento();
+      };
+
+      reconhecedor.sessionStopped = () => {
+        restaurarStatusParado();
+        estaEscutando = false;
+      };
+
+      reconhecedor.startContinuousRecognitionAsync(
+        () => {
+          estaEscutando = true;
+          ativarStatusEscutando();
+          btnIniciar.disabled = true;
+          btnParar.disabled   = false;
+        },
+        (erro) => {
+          mostrarErro("❌ Não foi possível iniciar o reconhecimento: " + erro);
+        }
+      );
+    }
+
+    function pararReconhecimento() {
+      if (!reconhecedor) return;
+
+      reconhecedor.stopContinuousRecognitionAsync(
+        () => {
+          estaEscutando       = false;
+          textoParcial        = "";    
+          renderizarTexto();
+          restaurarStatusParado();
+          btnIniciar.disabled = false;
+          btnParar.disabled   = true;
+          reconhecedor.close();
+          reconhecedor = null;
+        },
+        (erro) => {
+          mostrarErro("⚠️ Erro ao parar o reconhecimento: " + erro);
+        }
+      );
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (SUBSCRIPTION_KEY_PADRAO) document.getElementById("inputKey").value = SUBSCRIPTION_KEY_PADRAO;
+      if (SERVICE_REGION_PADRAO) document.getElementById("inputRegion").value = SERVICE_REGION_PADRAO;
+    });
+  </script>
+</body>
+</html>
